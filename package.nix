@@ -11,6 +11,7 @@
 , gnugrep
 , gnused
 , libx11
+, libxrandr
 , libnotify
 , p7zip
 , util-linux
@@ -37,15 +38,16 @@ stdenv.mkDerivation {
 
   src = lib.fileset.toSource {
     root = ./.;
-    fileset = lib.fileset.unions [ ./moon ./icon.png ./bars.c ];
+    fileset = lib.fileset.unions [ ./moon ./icon.png ./bars.c ./cover.c ];
   };
 
   nativeBuildInputs = [ makeWrapper copyDesktopItems ];
-  buildInputs = [ libx11 ];
+  buildInputs = [ libx11 libxrandr ];
   dontConfigure = true;
   buildPhase = ''
     runHook preBuild
     $CC -O2 -Wall -Wextra -o bars bars.c -lX11
+    $CC -O2 -Wall -Wextra -o cover cover.c -lX11 -lXrandr
     runHook postBuild
   '';
 
@@ -66,11 +68,12 @@ stdenv.mkDerivation {
     install -Dm755 moon $out/bin/moon
     install -Dm644 icon.png $out/share/icons/hicolor/256x256/apps/moon.png
     install -Dm755 bars $out/libexec/moon/bars
+    install -Dm755 cover $out/libexec/moon/cover
     runHook postInstall
   '';
 
   postFixup = ''
-    wrapProgram $out/bin/moon ${lib.escapeShellArgs wrapperArgs} --set MOON_BARS $out/libexec/moon/bars
+    wrapProgram $out/bin/moon ${lib.escapeShellArgs wrapperArgs} --set MOON_BARS $out/libexec/moon/bars --set MOON_COVER $out/libexec/moon/cover
   '';
 
   meta = {
