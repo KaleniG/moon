@@ -16,6 +16,8 @@
 , p7zip
 , util-linux
 , xdotool
+, fluidsynth
+, soundfont-generaluser-gs
   # Where the game is kept, e.g. "$HOME/Games/MOON".
   # null: ~/.local/share/moon
 , gameFolder ? null
@@ -25,7 +27,7 @@ let
   wrapperArgs = [
     "--set" "MOON_PACKAGED" "1"
     "--prefix" "PATH" ":" (lib.makeBinPath [
-      winePackage coreutils findutils gnugrep gnused libnotify p7zip util-linux xdotool
+      winePackage coreutils findutils gnugrep gnused libnotify p7zip util-linux xdotool fluidsynth
     ])
   ] ++ lib.optionals (gameFolder != null) [
     # Double quotes, so that $HOME in it works.
@@ -73,7 +75,7 @@ stdenv.mkDerivation {
   '';
 
   postFixup = ''
-    wrapProgram $out/bin/moon ${lib.escapeShellArgs wrapperArgs} --set MOON_BARS $out/libexec/moon/bars --set MOON_COVER $out/libexec/moon/cover
+    wrapProgram $out/bin/moon ${lib.escapeShellArgs wrapperArgs} --set MOON_BARS $out/libexec/moon/bars --set MOON_COVER $out/libexec/moon/cover --set MOON_SOUNDFONT ${soundfont-generaluser-gs}/share/soundfonts/GeneralUser-GS.sf2
   '';
 
   meta = {

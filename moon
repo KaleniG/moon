@@ -33,6 +33,8 @@ export WINE WINESERVER
 
 bars="${MOON_BARS:-$data/bars}" # a small program, see clean_bars
 
+soundfont="${MOON_SOUNDFONT:-}" # the sounds for start_music; empty: look for one of the system
+
 cover="${MOON_COVER:-$data/cover}" # keeps the screen black while the game starts, see cover.c
 
 usage() {
@@ -190,6 +192,32 @@ clean_bars() {
 
 wmclass="m.o.o.n..exe"
 
+# The music of the game is MIDI: only notes, no sound. Windows has a synthesizer that plays them, Wine
+# doesn't. So FluidSynth does that while the game runs; Wine finds it by itself.
+start_music() { # sets music_pid
+  local file
+  music_pid=""
+  for file in "$soundfont" /usr/share/sounds/sf2/{default-GM,FluidR3_GM,TimGM6mb}.sf2 /usr/share/soundfonts/{default,FluidR3_GM}.sf2; do
+    if [ -f "$file" ]; then break; fi
+  done
+  if [ ! -f "$file" ] || ! command -v fluidsynth >/dev/null; then
+    echo "Note: without fluidsynth and a sound font, the game has no music." >&2
+    return
+  fi
+  # It ends when there is nothing more to read, so it gets a pipe where nothing ever comes.
+  rm -f "$data/music"
+  mkfifo "$data/music"
+  exec 6<> "$data/music"
+  rm "$data/music"
+  fluidsynth -q -g 0.5 -a pulseaudio -m alsa_seq -o midi.portname="$name" "$file" <&6 6>&- 9>&- >/dev/null 2>&1 &
+  music_pid=$!
+  exec 6>&-
+  for _ in {1..30}; do
+    if grep -qs "\"$name\"" /proc/asound/seq/clients || ! kill -0 "$music_pid" 2>/dev/null; then break; fi
+    sleep 0.1
+  done
+}
+
 cmd_play() { # alone | online
   local helpers=() helper file
   need "$WINE" "$WINESERVER" flock
@@ -204,6 +232,9 @@ cmd_play() { # alone | online
     "$cover" "$wmclass" "$bars" 4 3 >/dev/null 2>&1 9>&- &
     helpers+=($!)
   fi
+  local music_pid
+  start_music
+  if [ -n "$music_pid" ]; then helpers+=("$music_pid"); fi
   cd "$game/$(dirname "$program")"
   file="${program##*/}"
   "$WINE" "$file" >"$data/wine.log" 2>&1 9>&- || true
